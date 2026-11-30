@@ -1,0 +1,75 @@
+flowchart TD
+    %% Sources
+    A1[Gmail / Outlook API] --> B[Document Ingestion Layer]
+    A2[Google Drive / SharePoint] --> B
+    A3[S3 Bucket Events] --> B
+    A4[Webhook / API Upload] --> B
+    A5[Manual Upload UI] --> B
+
+    %% Ingestion
+    B --> C{File Type Router}
+
+    %% Preprocessing
+    C -->|application/pdf| D1[PDF Text Extraction\npdfplumber / PyMuPDF]
+    C -->|image/png, image/jpeg| D2[OCR Engine\nTesseract / Azure Document Intelligence]
+    C -->|text/plain| D3[Direct Text Pass-through]
+    C -->|application/msword| D4[Docling / LibreOffice Conversion]
+
+    D1 --> E[Raw Text Normalization]
+    D2 --> E
+    D3 --> E
+    D4 --> E
+
+    %% Extraction Engine
+    E --> F[LLM Extraction Engine]
+    F --> F1[Prompt Assembly\nFew-shot + Schema]
+    F1 --> F2[Primary Model\nClaude 3.5 Sonnet / GPT-4o]
+    F2 -->|Low Confidence| F3[Fallback Model\nLlama 3 / Haiku]
+    F2 -->|High Confidence| G
+    F3 --> G
+
+    %% Validation
+    G[Structured JSON Output] --> H[Schema & Business Rule Validation]
+    H --> H1[Pydantic Model Validation]
+    H1 --> H2[Cross-field Math Checks]
+    H2 --> H3[Business Rule Engine]
+    H3 -->|Valid| I[Validated Invoice Object]
+    H3 -->|Invalid| J[Validation Error Details]
+
+    %% Human-in-the-Loop
+    J --> K{Human Review Required?}
+    K -->|Confidence < 0.85| L[Review Queue\nRetool / Streamlit UI]
+    K -->|Math Mismatch| L
+    K -->|Missing Required| L
+    L --> M[Human Correction]
+    M --> H
+
+    %% Delivery
+    I --> N[Delivery Router]
+    N -->|Webhook| O1[ERP Webhook\nNetSuite / QuickBooks / Xero]
+    N -->|Database| O2[PostgreSQL Upsert]
+    N -->|File Export| O3[CSV / JSONL / Parquet]
+    N -->|Message Queue| O4[Kafka / SQS / PubSub]
+
+    %% Observability
+    B -.-> P[Observability Stack]
+    F -.-> P
+    H -.-> P
+    N -.-> P
+    P --> P1[Metrics: Prometheus / Datadog]
+    P --> P2[Logs: Loki / ELK / CloudWatch]
+    P --> P3[Traces: OpenTelemetry / Jaeger]
+    P --> P4[Alerts: PagerDuty / Slack]
+
+    %% Styling
+    classDef source fill:#e3f2fd,stroke:#1976d2,stroke-width:2px
+    classDef process fill:#fff3e0,stroke:#f57c00,stroke-width:2px
+    classDef decision fill:#fce4ec,stroke:#c2185b,stroke-width:2px,stroke-dasharray: 5 5
+    classDef output fill:#e8f5e9,stroke:#388e3c,stroke-width:2px
+    classDef observability fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+
+    class A1,A2,A3,A4,A5 source
+    class B,C,D1,D2,D3,D4,E,F,F1,F2,F3,G,H,H1,H2,H3,I,J,K,L,M,N process
+    class K decision
+    class O1,O2,O3,O4 output
+    class P,P1,P2,P3,P4 observability
